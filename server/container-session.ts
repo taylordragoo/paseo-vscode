@@ -1,13 +1,14 @@
 import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
+import { existsSync } from "node:fs";
 import { chmod, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import http from "node:http";
 import path from "node:path";
 import { assertApproved } from "./downloads";
 import { checkDocker, docker, ensureCli, exec, execAndWait, isCliInstalled, isRunning, readConfig, up, type DevContainerConfig, type UpResult } from "./devcontainer";
-import { BUILTIN_EXTENSIONS_DIR, CODE_SERVER_VERSION, DATA_DIR, SERVER_DIR } from "./install";
+import { BUILTIN_EXTENSIONS_DIR, CODE_SERVER_VERSION, CONTAINER_ARCHIVE, DATA_DIR, ensureContainerArchive, SERVER_DIR } from "./install";
 import { ensureCodeServer } from "./local-session";
-import { stopGroup, waitForListening } from "./processes";
+import { stopTree, waitForListening, windowsPipe } from "./processes";
 import { loadNetwork } from "./network";
 import { startProxy, type Proxy } from "./proxy";
 import { startRelay, type Relay } from "./relay";
@@ -104,7 +105,7 @@ export class ContainerSession extends Session {
     if (cancelled()) return;
 
     await mkdir(this.runDir, { recursive: true, mode: 0o700 });
-    await chmod(this.runDir, 0o700);
+    if (process.platform !== "win32") await chmod(this.runDir, 0o700);
     const rebuild = this.rebuildNext;
     this.rebuildNext = false;
     const wasRunning = !rebuild && (await isRunning(this.directory));
@@ -143,16 +144,16 @@ export class ContainerSession extends Session {
     this.step("starting", "Starting VS Code in the container…");
 
     // Paseo Bridge, in the container, reaches this server through the relay.
-    const bridgeSocket = path.join(this.runDir, "bridge.sock");
-    await rm(bridgeSocket, { force: true });
+    const bridgeSocket = process.platform === "win32" ? windowsPipe() : path.join(this.runDir, "bridge.sock");
+    if (process.platform !== "win32") await rm(bridgeSocket, { force: true });
     const bridgeServer = http.createServer((req, res) => {
       if (!this.bridge.handle(req, res)) res.writeHead(404).end();
     });
     await new Promise<void>((resolve, reject) => bridgeServer.once("error", reject).listen(bridgeSocket, resolve));
-    await chmod(bridgeSocket, 0o600);
+    if (process.platform !== "win32") await chmod(bridgeSocket, 0o600);
     this.bridgeServer = bridgeServer;
 
-    const csSocket = path.join(this.runDir, "cs.sock");
+    const csSocket = process.platform === "win32" ? windowsPipe() : path.join(this.runDir, "cs.sock");
     const relay = await startRelay({
       containerId: id,
       user,
@@ -235,7 +236,18 @@ export class ContainerSession extends Session {
     if (marker !== CODE_SERVER_VERSION) {
       this.step("building", "Copying VS Code into the dev container (first time only)…");
       await docker(["exec", "-u", "root", containerId, "rm", "-f", `${IN.codeServer}/.paseo-version`]);
-      await docker(["cp", `${SERVER_DIR}/.`, `${containerId}:${IN.codeServer}/`], 600_000);
+      if (process.platform === "win32") {
+        if (!existsSync(CONTAINER_ARCHIVE)) {
+          assertApproved("container-code-server");
+          await ensureContainerArchive((progress) => this.setProgress("installing", progress));
+        }
+        const archive = `${IN.root}/code-server.tar.gz`;
+        await docker(["cp", CONTAINER_ARCHIVE, `${containerId}:${archive}`], 600_000);
+        await docker(["exec", "-u", "root", containerId, "tar", "-xzf", archive, "-C", IN.codeServer, "--strip-components=1"], 600_000);
+        await docker(["exec", "-u", "root", containerId, "rm", "-f", archive]);
+      } else {
+        await docker(["cp", `${SERVER_DIR}/.`, `${containerId}:${IN.codeServer}/`], 600_000);
+      }
       // Written last: an interrupted copy is done again.
       await docker(["exec", "-u", "root", containerId, "sh", "-c", `echo ${CODE_SERVER_VERSION} > ${IN.codeServer}/.paseo-version`]);
     }
@@ -261,7 +273,7 @@ export class ContainerSession extends Session {
     this.closeServers();
     const child = this.child;
     this.child = null;
-    if (child?.pid) await stopGroup(child.pid);
+    if (child?.pid) await stopTree(child);
     const container = this.container;
     if (!container) return;
     // Stop code-server inside (the exec client above does not take it down).

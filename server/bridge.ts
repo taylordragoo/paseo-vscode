@@ -13,6 +13,12 @@ import { timingSafeEqual } from "node:crypto";
  */
 
 export const BRIDGE_PATH = "/__paseo_bridge";
+
+// VS Code's fsPath lowercases drive letters. Match them to Paseo's workspace keys.
+export function hostPath(file: string) {
+  if (process.platform !== "win32" || !/^[a-z]:[\\/]/i.test(file)) return file;
+  return path.normalize(file).replace(/^[a-z]/, (drive) => drive.toUpperCase());
+}
 const PENDING_TTL_MS = 60_000;
 
 export interface OpenFileMessage {
@@ -93,7 +99,7 @@ export class Bridge {
     let folders: string[] = [];
     try {
       const parsed = JSON.parse(url.searchParams.get("folders") ?? "[]");
-      if (Array.isArray(parsed)) folders = parsed.filter((f): f is string => typeof f === "string");
+      if (Array.isArray(parsed)) folders = parsed.filter((f): f is string => typeof f === "string").map(hostPath);
     } catch {
       // no folders
     }

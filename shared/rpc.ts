@@ -2,7 +2,7 @@ import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
 
 /** Software the plugin downloads, only once the user accepts it. */
-export const DOWNLOADS = ["code-server", "devcontainer-cli"] as const;
+export const DOWNLOADS = ["code-server", "container-code-server", "devcontainer-cli"] as const;
 
 /**
  * Starts VS Code for a folder (downloading it the first time) and reports where it is.

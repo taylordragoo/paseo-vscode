@@ -2,7 +2,7 @@ import { execCommand } from "@getpaseo/plugin/server";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { EXTENSION_ID } from "../shared/settings";
-import { DATA_DIR, SERVER_BIN } from "./install";
+import { DATA_DIR, SERVER_ARGS, SERVER_BIN } from "./install";
 
 export const EXTENSIONS_DIR = path.join(DATA_DIR, "extensions");
 export const SERVER_DATA_DIR = path.join(DATA_DIR, "user-data");
@@ -32,7 +32,7 @@ export async function ensureExtensions(ids: readonly string[]): Promise<string[]
   for (const id of missing) {
     try {
       // --config: code-server would otherwise read, or create, ~/.config/code-server/config.yaml.
-      await execCommand(SERVER_BIN, ["--config", CONFIG_FILE, "--extensions-dir", EXTENSIONS_DIR, "--user-data-dir", SERVER_DATA_DIR, "--install-extension", id], {
+      await execCommand(SERVER_BIN, [...SERVER_ARGS, "--config", CONFIG_FILE, "--extensions-dir", EXTENSIONS_DIR, "--user-data-dir", SERVER_DATA_DIR, "--install-extension", id], {
         timeout: 180_000,
       });
     } catch (error) {

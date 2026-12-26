@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { DATA_DIR, SERVER_DIR } from "./install";
+import { DATA_DIR, SERVER_NODE as NODE } from "./install";
 
 /*
  * The official dev container CLI (github.com/devcontainers/cli, MIT): it reads
@@ -17,7 +17,6 @@ const CLI_INTEGRITY = "sha512-rk3jJsealrtyrS7gl3tRFamgWHY9NHGxBcrHbszrJtJuT0rpXP
 const CLI_DIR = path.join(DATA_DIR, "devcontainer-cli");
 const CLI_JS = path.join(CLI_DIR, "package", "devcontainer.js");
 const CLI_VERSION_FILE = path.join(CLI_DIR, ".paseo-version");
-const NODE = path.join(SERVER_DIR, "lib", "node");
 
 /** Where a workspace's dev container configuration is, if it has one. */
 export function findDevContainerConfig(directory: string): string | null {
@@ -211,7 +210,7 @@ export function up(
 export function exec(directory: string, containerId: string, command: string[], remoteEnv: Record<string, string> = {}) {
   const args = [CLI_JS, "exec", "--workspace-folder", directory, "--container-id", containerId];
   for (const [k, v] of Object.entries(remoteEnv)) args.push("--remote-env", `${k}=${v}`);
-  return spawnProcess(NODE, [...args, "--", ...command], { stdio: "pipe", detached: true });
+  return spawnProcess(NODE, [...args, "--", ...command], { stdio: "pipe", detached: process.platform !== "win32" });
 }
 
 /** Waits for a short command run with exec(); rejects with its output on failure. */

@@ -1,6 +1,7 @@
+import { existsSync } from "node:fs";
 import type { DOWNLOADS } from "../shared/rpc";
 import { isCliInstalled } from "./devcontainer";
-import { isInstalled } from "./install";
+import { CONTAINER_ARCHIVE, isInstalled } from "./install";
 
 /*
  * Software the plugin downloads while running. Nothing is downloaded before the user
@@ -17,6 +18,7 @@ const approved = new Set<Download>();
 export async function missingDownloads(container: boolean): Promise<Download[]> {
   const missing: Download[] = [];
   if (!(await isInstalled())) missing.push("code-server");
+  if (container && process.platform === "win32" && !existsSync(CONTAINER_ARCHIVE)) missing.push("container-code-server");
   if (container && !(await isCliInstalled())) missing.push("devcontainer-cli");
   return missing;
 }

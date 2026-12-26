@@ -121,7 +121,7 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
   let closed = false;
   const exitCallbacks: (() => void)[] = [];
 
-  await rm(options.forward.listen, { force: true });
+  if (process.platform !== "win32") await rm(options.forward.listen, { force: true });
   const server = net.createServer((sock) => {
     const id = next;
     next += 2;
@@ -161,7 +161,7 @@ export async function startRelay(options: RelayOptions): Promise<Relay> {
   try {
     await ready;
     await new Promise<void>((resolve, reject) => server.once("error", reject).listen(options.forward.listen, resolve));
-    await chmod(options.forward.listen, 0o600);
+    if (process.platform !== "win32") await chmod(options.forward.listen, 0o600);
   } catch (error) {
     close();
     throw error;

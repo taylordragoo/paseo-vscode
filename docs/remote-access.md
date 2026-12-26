@@ -4,7 +4,7 @@ By default VS Code only opens when the Paseo app runs on the daemon host. This p
 
 ## Why it is local by default
 
-code-server listens on a Unix socket that only your user can open. A small proxy inside the plugin puts it on `http://127.0.0.1:<port>/<secret>/`, and the VS Code tab is an iframe on that URL.
+code-server listens on a randomly named pipe on Windows or a user-only Unix socket on Linux and macOS. A small proxy inside the plugin puts it on `http://127.0.0.1:<port>/<secret>/`, and the VS Code tab is an iframe on that URL.
 
 The iframe is loaded by the Paseo app, not by the daemon. When the app runs on another machine (a remote daemon, a server reached through the Paseo relay), `127.0.0.1` is that other machine, nothing listens there, and the tab stays empty.
 

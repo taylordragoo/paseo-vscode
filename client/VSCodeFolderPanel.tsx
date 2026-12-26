@@ -2,19 +2,9 @@ import { useRpc, useTranslation, useWorkspace, type PluginWorkspacePanelProps } 
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { openFolderTabRpc } from "../shared/rpc";
+import { resolveFolder } from "../shared/paths";
 import { messages } from "./messages";
 import { VSCodeView } from "./VSCodeView";
-
-/** `relative` resolved against the workspace folder (POSIX paths: Linux and macOS hosts). */
-function resolve(base: string, relative: string): string {
-  const parts = base.split("/");
-  for (const part of relative.split("/")) {
-    if (part === "" || part === ".") continue;
-    if (part === "..") parts.length > 1 && parts.pop();
-    else parts.push(part);
-  }
-  return parts.join("/") || "/";
-}
 
 /**
  * A folder tab ("Open Folder in Container..."): the folder at `relative` in this tab's
@@ -24,7 +14,7 @@ function resolve(base: string, relative: string): string {
 export function VSCodeFolderPanel({ relative, workspaceId, theme }: PluginWorkspacePanelProps & { relative: string }) {
   const { t } = useTranslation(messages);
   const workspace = useWorkspace(workspaceId, (w) => w.directory);
-  const directory = workspace ? resolve(workspace, relative) : null;
+  const directory = workspace ? resolveFolder(workspace, relative) : null;
   const prepare = useRpc(openFolderTabRpc);
   const [state, setState] = useState<"checking" | "ready" | "missing">("checking");
 

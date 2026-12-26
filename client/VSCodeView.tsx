@@ -195,7 +195,7 @@ export function VSCodeView({ directory, workspaceId, theme, onShown }: VSCodeVie
         <View style={{ alignSelf: "stretch", gap: 6 }}>
           {downloads.map((d) => (
             <Text key={d} style={{ color: c.foreground, fontSize: 12, textAlign: "center" }}>
-              {t(d === "code-server" ? "downloadCodeServer" : "downloadCli")}
+              {t(d === "code-server" ? "downloadCodeServer" : d === "container-code-server" ? "downloadContainerServer" : "downloadCli")}
             </Text>
           ))}
         </View>

@@ -1,4 +1,16 @@
+import { terminateProcess } from "@getpaseo/plugin/server";
 import type { ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
+
+// Windows named pipes disappear when closed and don't support Unix file modes.
+export function windowsPipe() {
+  return `\\\\.\\pipe\\paseo-vscode-${randomBytes(24).toString("hex")}`;
+}
+
+export async function stopTree(child: ChildProcess) {
+  if (process.platform === "win32") await terminateProcess(child);
+  else if (child.pid) await stopGroup(child.pid);
+}
 
 /*
  * bin/code-server is a shell script that starts Node, which starts more Node processes
@@ -31,7 +43,7 @@ export function waitForListening(child: ChildProcess, timeoutMs = START_TIMEOUT_
     let output = "";
     const timer = setTimeout(() => reject(new Error(`VS Code did not start within ${timeoutMs / 1000}s.\n${output.slice(-2000)}`)), timeoutMs);
     const onData = (chunk: Buffer) => {
-      output += chunk.toString();
+      output = (output + chunk.toString()).slice(-8192);
       if (output.includes("HTTP server listening on")) {
         clearTimeout(timer);
         resolve();
@@ -39,6 +51,10 @@ export function waitForListening(child: ChildProcess, timeoutMs = START_TIMEOUT_
     };
     child.stdout?.on("data", onData);
     child.stderr?.on("data", onData);
+    child.once("error", (error) => {
+      clearTimeout(timer);
+      reject(error);
+    });
     child.once("exit", (code) => {
       clearTimeout(timer);
       reject(new Error(`VS Code exited (code ${code}).\n${output.slice(-2000)}`));

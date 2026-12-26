@@ -9,9 +9,8 @@ import { READY_PATH, READY_SCRIPT } from "./ready-script";
 /*
  * The only way into code-server.
  *
- * code-server listens on a Unix socket that only this user can open (mode 600) and runs
- * with --auth none: the socket's permissions are the access control. Paseo's iframe cannot
- * talk to a socket, so this proxy:
+ * code-server runs with --auth none on a mode 600 Unix socket or a randomly named Windows
+ * pipe. Paseo's iframe cannot talk to either directly, so this proxy:
  *   - listens on 127.0.0.1 only, unless the listenHost setting says otherwise (a reverse
  *     proxy on another machine; see network.ts);
  *   - accepts only paths under /<secret>/, a random value made at each start, and strips it

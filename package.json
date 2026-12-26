@@ -25,7 +25,8 @@
     "docs/"
   ],
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsc --noEmit false --module node20 --moduleResolution node16 --outDir node_modules/.test && node --test tests/windows.test.cjs"
   },
   "devDependencies": {
     "@getpaseo/plugin": "0.21.5",
